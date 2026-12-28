@@ -1,0 +1,305 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WARP | Session Control</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #101827;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 35px auto;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 25px;
+    }
+
+    .header h1 {
+      color: #20c8ef;
+      margin-bottom: 8px;
+      font-size: 30px;
+    }
+
+    .header p {
+      color: #aab7c9;
+    }
+
+    .panel {
+      background: #1c293b;
+      padding: 22px;
+      border-radius: 15px;
+      border: 1px solid #34445b;
+      margin-bottom: 20px;
+    }
+
+    h2 {
+      margin-top: 0;
+      font-size: 20px;
+    }
+
+    input {
+      width: 100%;
+      padding: 14px;
+      border-radius: 9px;
+      border: 1px solid #52647c;
+      background: #101827;
+      color: white;
+      font-size: 16px;
+      margin-bottom: 12px;
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 9px;
+      margin: 7px 0;
+      font-size: 16px;
+      font-weight: bold;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .login {
+      background: #1689dc;
+    }
+
+    .start {
+      background: #159b57;
+    }
+
+    .vote {
+      background: #1689dc;
+    }
+
+    .full {
+      background: #b83245;
+    }
+
+    .low {
+      background: #d28b22;
+    }
+
+    .end {
+      background: #7d3445;
+    }
+
+    .status {
+      color: #b7c6d9;
+      line-height: 1.7;
+    }
+
+    #message {
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 15px;
+      display: none;
+      background: #263950;
+      overflow-wrap: anywhere;
+    }
+
+    #controls {
+      display: none;
+    }
+
+    .footer {
+      text-align: center;
+      color: #7f91a9;
+      font-size: 12px;
+      margin-top: 25px;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+
+    <header class="header">
+      <h1>WARP</h1>
+      <p>Western Australia Roleplay</p>
+      <p>Staff Session Control Panel</p>
+    </header>
+
+    <section class="panel" id="loginPanel">
+      <h2>Staff Login</h2>
+
+      <input
+        id="password"
+        type="password"
+        placeholder="Enter staff panel password"
+        autocomplete="current-password"
+      >
+
+      <button class="login" onclick="login()">
+        Login
+      </button>
+    </section>
+
+    <section class="panel" id="controls">
+      <h2>Session Controls</h2>
+
+      <div class="status">
+        <p>Bot: <span id="botStatus">Checking...</span></p>
+        <p>Session: <span id="sessionStatus">Unknown</span></p>
+        <p>Voting: <span id="voteStatus">Unknown</span></p>
+        <p>Votes: <span id="voteCount">0</span></p>
+      </div>
+
+      <hr>
+
+      <button class="start" onclick="action('start')">
+        Start Session
+      </button>
+
+      <button class="vote" onclick="action('vote')">
+        Start Session Vote
+      </button>
+
+      <button class="full" onclick="action('full')">
+        Session Full
+      </button>
+
+      <button class="low" onclick="action('low')">
+        Low Players
+      </button>
+
+      <button class="end" onclick="action('end')">
+        End Session
+      </button>
+
+      <button class="login" onclick="refreshStatus()">
+        Refresh Status
+      </button>
+
+      <button class="end" onclick="logout()">
+        Logout
+      </button>
+    </section>
+
+    <div id="message"></div>
+
+    <footer class="footer">
+      WARP Session Management
+    </footer>
+
+  </main>
+
+  <script>
+    let panelPassword = "";
+
+    function showMessage(text) {
+      const box = document.getElementById("message");
+      box.style.display = "block";
+      box.textContent = text;
+    }
+
+    async function api(path, method = "GET") {
+      const response = await fetch(path, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "x-panel-password": panelPassword
+        }
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Something went wrong.");
+      }
+
+      return data;
+    }
+
+    async function login() {
+      const enteredPassword =
+        document.getElementById("password").value;
+
+      if (!enteredPassword) {
+        showMessage("Please enter your password.");
+        return;
+      }
+
+      panelPassword = enteredPassword;
+
+      try {
+        await refreshStatus();
+
+        document.getElementById("loginPanel").style.display = "none";
+        document.getElementById("controls").style.display = "block";
+
+        showMessage("Welcome to the WARP staff panel.");
+      } catch (error) {
+        panelPassword = "";
+        showMessage("Login failed: " + error.message);
+      }
+    }
+
+    async function refreshStatus() {
+      const data = await api("/api/status");
+
+      document.getElementById("botStatus").textContent =
+        data.botReady ? "Online" : "Offline";
+
+      document.getElementById("sessionStatus").textContent =
+        data.sessionActive ? "Active" : "Inactive";
+
+      document.getElementById("voteStatus").textContent =
+        data.voteActive ? "Open" : "Closed";
+
+      document.getElementById("voteCount").textContent =
+        data.votes;
+    }
+
+    async function action(name) {
+      const labels = {
+        start: "Starting session...",
+        vote: "Starting session vote...",
+        full: "Sending session full announcement...",
+        low: "Sending low player announcement...",
+        end: "Ending session..."
+      };
+
+      showMessage(labels[name]);
+
+      try {
+        await api("/api/" + name, "POST");
+        showMessage("Action completed successfully.");
+        await refreshStatus();
+      } catch (error) {
+        showMessage("Error: " + error.message);
+      }
+    }
+
+    function logout() {
+      panelPassword = "";
+
+      document.getElementById("password").value = "";
+      document.getElementById("controls").style.display = "none";
+      document.getElementById("loginPanel").style.display = "block";
+
+      showMessage("You have logged out.");
+    }
+  </script>
+</body>
+</html>
